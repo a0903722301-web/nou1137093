@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>雪境城堡導覽首頁 — 3D 網頁編輯器</title>
+  <style>
+    :root {
+      --panel-bg: rgba(15, 23, 42, 0.9);
+      --panel-border: rgba(255, 255, 255, 0.16);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --warm: #fbbf24;
+      --danger: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #scene-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-box, .top-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .mode-badge.editing {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.5);
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.1);
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.warm {
+      background: var(--warm);
+      color: #0f172a;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    button.danger:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    #hover-tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      backdrop-filter: blur(8px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      transform: translate(-50%, -125%);
+      display: none;
+      min-width: 180px;
+      text-align: center;
+    }
+
+    #hover-tooltip .tip-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 3px;
+    }
+
+    #hover-tooltip .tip-sub {
+      font-size: 12px;
+      color: #7dd3fc;
+      word-break: break-all;
+    }
+
+    #editor-panel {
+      position: fixed;
+      top: 76px;
+      right: 20px;
+      bottom: 20px;
+      width: 340px;
+      max-width: calc(100vw - 40px);
+      z-index: 25;
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(120%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #editor-panel.open {
+      transform: translateX(0);
+    }
+
+    .panel-scroll {
+      padding: 16px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-section {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    input[type="text"], input[type="url"], select {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus, input[type="url"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="color"] {
+      width: 100%;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .empty-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 14px 8px;
+      line-height: 1.5;
+    }
+
+    .bottom-hint {
+      position: fixed;
+      bottom: 16px;
+      left: 20px;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      z-index: 50;
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid var(--accent);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      transition: transform 0.25s ease;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+
+  <header class="top-bar">
+    <div class="brand-box">
+      <span class="brand-title">❄️ 雪境城堡導覽首頁</span>
+      <span id="mode-badge" class="mode-badge">首頁瀏覽模式</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-day-night">🌙 切換夜晚</button>
+      <button id="btn-toggle-edit" class="primary">🛠️ 進入編輯模式</button>
+    </div>
+  </header>
+
+  <div id="hover-tooltip">
+    <div class="tip-title" id="tip-title">城堡名稱</div>
+    <div class="tip-sub" id="tip-sub">點擊進入關卡</div>
+  </div>
+
+  <aside id="editor-panel">
+    <div class="panel-scroll">
+      <div class="panel-section">
+        <div class="section-title">➕ 新增城堡與自然景觀</div>
+        <div class="btn-grid">
+          <button id="add-castle-spire">🏰 尖塔主堡</button>
+          <button id="add-castle-twin">🏯 雙塔要塞</button>
+          <button id="add-castle-dome">🔭 圓頂天文台</button>
+          <button id="add-castle-clock">🕰️ 鐘樓工坊</button>
+          <button id="add-nature-pine">🌲 雪松樹叢</button>
+          <button id="add-nature-crystal">💎 冰晶雪岩</button>
+        </div>
+        <button id="btn-import-glb" class="warm" style="width: 100%; margin-top: 2px;">
+          📦 匯入模型檔 (.glb / .gltf)
+        </button>
+        <input type="file" id="input-glb-file" accept=".glb,.gltf" style="display: none;" />
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">
+          <span>✏️ 選取物件設定</span>
+          <span id="selected-type-tag" style="font-size:11px; color:#fbbf24;">未選取</span>
+        </div>
+
+        <div id="no-selection-msg" class="empty-hint">
+          請直接在雪地上點擊任一座「城堡」或「景觀物件」來調整位置、大小、外觀與連結。
+        </div>
+
+        <div id="inspector-fields" style="display: none; flex-direction: column; gap: 10px;">
+          <div class="form-group">
+            <label>物件名稱</label>
+            <input type="text" id="prop-name" placeholder="例如：第一堡：雪地接禮物" />
+          </div>
+
+          <div class="form-group" id="group-url">
+            <label>連結網址 / 遊戲檔名 (如 game1.html)</label>
+            <input type="text" id="prop-url" placeholder="game1.html 或 https://example.com" />
+          </div>
+
+          <div class="form-group" id="group-shape">
+            <label>建築外觀造型</label>
+            <select id="prop-shape">
+              <option value="spire">尖塔主堡（經典童話）</option>
+              <option value="twin">雙塔要塞（穩重防禦）</option>
+              <option value="dome">圓頂天文台（奇幻探索）</option>
+              <option value="clock">鐘樓工坊（創意工坊）</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="group-color">
+            <label>建築屋頂 / 主體強調色</label>
+            <input type="color" id="prop-color" value="#e11d48" />
+          </div>
+
+          <div class="form-group">
+            <label>左右位置 (X 軸) <span id="val-x">0</span></label>
+            <input type="range" id="prop-x" min="-32" max="32" step="0.5" value="0" />
+          </div>
+
+          <div class="form-group">
+            <label>前後位置 (Z 軸) <span id="val-z">0</span></label>
+            <input type="range" id="prop-z" min="-32" max="32" step="0.5" value="0" />
+          </div>
+
+          <div class="form-group">
+            <label>旋轉方向角度 <span id="val-rot">0°</span></label>
+            <input type="range" id="prop-rot" min="0" max="360" step="5" value="0" />
+          </div>
+
+          <div class="form-group">
+            <label>整體縮放大小 <span id="val-scale">1.0x</span></label>
+            <input type="range" id="prop-scale" min="0.5" max="2.2" step="0.1" value="1" />
+          </div>
+
+          <button id="btn-delete-obj" class="danger" style="width: 100%; margin-top: 4px;">
+            🗑️ 刪除此物件
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">💾 場景存檔管理 (JSON)</div>
+        <div class="btn-grid">
+          <button id="btn-export-json" class="primary">⬇️ 匯出 JSON</button>
+          <button id="btn-import-json">⬆️ 匯入 JSON</button>
+        </div>
+        <button id="btn-reset-default" style="width: 100%; font-size: 12px; color: #cbd5e1;">
+          🔄 重設為預設四座城堡場景
+        </button>
+        <input type="file" id="input-json-file" accept=".json" style="display: none;" />
+      </div>
+    </div>
+  </aside>
+
+  <div class="bottom-hint" id="bottom-hint">
+    🖱️ 左右拖曳旋轉視角 ｜ 滾輪縮放 ｜ 點擊城堡進入小遊戲
+  </div>
+
+  <div id="toast">已儲存變更</div>
+
+  <script>
+    const STORAGE_KEY = 'snow_castle_portal_v3';
+
+    const DEFAULT_SCENE_DATA = {
+      isNight: false,
+      items: [
+        {
+          id: 'castle-1',
+          category: 'castle',
+          shape: 'spire',
+          name: '第一堡：雪地接禮物',
+          url: 'game1.html',
+          color: '#e11d48',
+          x: -11,
+          z: -8,
+          rot: 20,
+          scale: 1.15
+        },
+        {
+          id: 'castle-2',
+          category: 'castle',
+          shape: 'twin',
+          name: '第二堡：破冰磚塊戰',
+          url: 'game2.html',
+          color: '#2563eb',
+          x: 11,
+          z: -8,
+          rot: -25,
+          scale: 1.1
+        },
+        {
+          id: 'castle-3',
+          category: 'castle',
+          shape: 'dome',
+          name: '第三堡：極光貪食蛇',
+          url: 'game3.html',
+          color: '#7c3aed',
+          x: -11,
+          z: 9,
+          rot: 35,
+          scale: 1.05
+        },
+        {
+          id: 'castle-4',
+          category: 'castle',
+          shape: 'clock',
+          name: '第四堡：雪怪打地鼠',
+          url: 'game4.html',
+          color: '#d97706',
+          x: 11,
+          z: 9,
+          rot: -15,
+          scale: 1.05
+        },
+        { id: 'nat-1', category: 'nature', shape: 'pine', name: '北方雪松', x: -19, z: -14, rot: 10, scale: 1.15 },
+        { id: 'nat-2', category: 'nature', shape: 'pine', name: '東側雪松', x: 19, z: -13, rot: 60, scale: 1.0 },
+        { id: 'nat-3', category: 'nature', shape: 'pine', name: '南方雪松', x: -18, z: 16, rot: 120, scale: 1.25 },
+        { id: 'nat-4', category: 'nature', shape: 'pine', name: '雪林雙松', x: 18, z: 16, rot: 200, scale: 1.1 },
+        { id: 'nat-5', category: 'nature', shape: 'crystal', name: '極光冰晶岩', x: 0, z: -15, rot: 25, scale: 1.15 },
+        { id: 'nat-6', category: 'nature', shape: 'crystal', name: '中央許願冰石', x: 0, z: 1, rot: 15, scale: 0.9 }
+      ]
+    };
+
+    const state = {
+      isEditMode: false,
+      isNight: false,
+      selectedId: null,
+      hoveredId: null,
+      items: [],
+      yaw: 0.35,
+      pitch: 0.62,
+      zoom: 1.0
+    };
+
+    const canvas = document.getElementById('scene-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const stars = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.52,
+      r: 0.8 + Math.random() * 1.8,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    const snowflakes = Array.from({ length: 120 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.5 + Math.random() * 2.6,
+      speedY: 0.0012 + Math.random() * 0.0018,
+      drift: Math.random() * Math.PI * 2
+    }));
+
+    function saveToLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ isNight: state.isNight, items: state.items }));
+      } catch (e) {
+        showToast('⚠️ 存檔較大，建議使用「匯出 JSON」保存');
+      }
+    }
+
+    function loadFromLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+            state.isNight = !!parsed.isNight;
+            state.items = parsed.items;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.isNight = DEFAULT_SCENE_DATA.isNight;
+      state.items = JSON.parse(JSON.stringify(DEFAULT_SCENE_DATA.items));
+    }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function project3D(x, y, z) {
+      const cosY = Math.cos(state.yaw);
+      const sinY = Math.sin(state.yaw);
+      const rx = x * cosY - z * sinY;
+      const rz = x * sinY + z * cosY;
+
+      const cosP = Math.cos(state.pitch);
+      const sinP = Math.sin(state.pitch);
+      const ry = y * cosP - rz * sinP;
+      const depth = y * sinP + rz * cosP;
+
+      const scale = (Math.min(canvas.width, canvas.height) / 58) * state.zoom;
+      const sx = canvas.width * 0.5 + rx * scale;
+      const sy = canvas.height * 0.56 - ry * scale;
+      return { x: sx, y: sy, depth, scale };
+    }
+
+    function shadeHex(hex, percent) {
+      const clean = (hex || '#e11d48').replace('#', '');
+      const num = parseInt(clean, 16);
+      if (isNaN(num)) return '#e11d48';
+      const amt = Math.round(2.55 * percent);
+      const r = Math.min(255, Math.max(0, (num >> 16) + amt));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
+      const b = Math.min(255, Math.max(0, (num & 0x0000ff) + amt));
+      return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function drawSkyAndAurora(t) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.65);
+      if (state.isNight) {
+        skyGrad.addColorStop(0, '#050814');
+        skyGrad.addColorStop(0.55, '#0f172a');
+        skyGrad.addColorStop(1, '#1e293b');
+      } else {
+        skyGrad.addColorStop(0, '#7dd3fc');
+        skyGrad.addColorStop(0.6, '#bae6fd');
+        skyGrad.addColorStop(1, '#f0f9ff');
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (state.isNight) {
+        stars.forEach((st) => {
+          const alpha = 0.45 + 0.55 * Math.sin(t * 2 + st.twinkle);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(st.x * canvas.width, st.y * canvas.height, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let band = 0; band < 2; band++) {
+          const grad = ctx.createLinearGradient(0, canvas.height * 0.08, 0, canvas.height * 0.36);
+          grad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+          grad.addColorStop(0.5, band === 0 ? 'rgba(52, 211, 153, 0.26)' : 'rgba(56, 189, 248, 0.2)');
+          grad.addColorStop(1, 'rgba(167, 139, 250, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          for (let px = 0; px <= canvas.width; px += 24) {
+            const wave = Math.sin(px * 0.006 + t * (0.9 + band * 0.3) + band) * 28;
+            const py = canvas.height * (0.18 + band * 0.05) + wave;
+            if (px === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(canvas.width, canvas.height * 0.42);
+          ctx.lineTo(0, canvas.height * 0.42);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawSnowGround() {
+      const pts = [];
+      const segments = 36;
+      const radius = 34;
+      for (let i = 0; i < segments; i++) {
+        const ang = (i / segments) * Math.PI * 2;
+        const wx = Math.cos(ang) * radius;
+        const wz = Math.sin(ang) * radius;
+        pts.push(project3D(wx, 0, wz));
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = state.isNight ? '#cbd5e1' : '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = state.isNight ? '#94a3b8' : '#e2e8f0';
+      ctx.stroke();
+
+      [0.45, 0.72].forEach((ratio) => {
+        ctx.beginPath();
+        for (let i = 0; i < segments; i++) {
+          const ang = (i / segments) * Math.PI * 2;
+          const p = project3D(Math.cos(ang) * radius * ratio, 0.02, Math.sin(ang) * radius * ratio);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = state.isNight ? 'rgba(100, 116, 139, 0.25)' : 'rgba(148, 163, 184, 0.28)';
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawTower(cx, baseY, w, h, roofH, wallColor, roofColor, hasGlowWindow) {
+      const left = cx - w / 2;
+      const topY = baseY - h;
+
+      ctx.fillStyle = wallColor;
+      ctx.fillRect(left, topY, w * 0.65, h);
+      ctx.fillStyle = shadeHex(wallColor, -14);
+      ctx.fillRect(left + w * 0.65, topY, w * 0.35, h);
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(left, topY, w, h);
+
+      ctx.beginPath();
+      ctx.moveTo(left - w * 0.14, topY);
+      ctx.lineTo(cx, topY - roofH);
+      ctx.lineTo(left + w * 1.14, topY);
+      ctx.closePath();
+      ctx.fillStyle = roofColor;
+      ctx.fill();
+      ctx.stroke();
+
+      const winW = Math.max(4, w * 0.16);
+      const winH = Math.max(6, h * 0.2);
+      const winY = topY + h * 0.35;
+      [-w * 0.2, w * 0.16].forEach((offset) => {
+        ctx.save();
+        if (state.isNight && hasGlowWindow) {
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#fef08a';
+        } else {
+          ctx.fillStyle = state.isNight ? '#f59e0b' : '#64748b';
+        }
+        ctx.fillRect(cx + offset - winW / 2, winY, winW, winH);
+        ctx.restore();
+      });
+    }
+
+    function drawItem(item) {
+      const p = project3D(item.x, 0, item.z);
+      const s = (item.scale || 1) * (p.scale / 16);
+      const isSelected = state.isEditMode && state.selectedId === item.id;
+      const isHovered = state.hoveredId === item.id;
+
+      const wallColor = state.isNight ? '#cbd5e1' : '#f1f5f9';
+      const roofColor = item.color || '#e11d48';
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      if (isSelected || isHovered) {
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 42 * s, 14 * s, 0, 0, Math.PI * 2);
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.strokeStyle = isSelected ? '#fbbf24' : '#38bdf8';
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.ellipse(4 * s, 3 * s, 36 * s, 11 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = state.isNight ? 'rgba(2, 6, 23, 0.55)' : 'rgba(15, 23, 42, 0.18)';
+      ctx.fill();
+
+      let hitRadius = 38 * s;
+
+      if (item.category === 'nature') {
+        if (item.shape === 'crystal') {
+          hitRadius = 26 * s;
+          ctx.beginPath();
+          ctx.moveTo(-22 * s, 0);
+          ctx.lineTo(-10 * s, -16 * s);
+          ctx.lineTo(12 * s, -18 * s);
+          ctx.lineTo(24 * s, 0);
+          ctx.closePath();
+          ctx.fillStyle = '#64748b';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(-6 * s, -12 * s);
+          ctx.lineTo(2 * s, -44 * s);
+          ctx.lineTo(11 * s, -12 * s);
+          ctx.closePath();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+        } else {
+          hitRadius = 26 * s;
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(-4 * s, -14 * s, 8 * s, 14 * s);
+
+          [
+            { y: -12 * s, w: 34 * s, h: 24 * s },
+            { y: -26 * s, w: 26 * s, h: 22 * s },
+            { y: -39 * s, w: 18 * s, h: 18 * s }
+          ].forEach((tier) => {
+            ctx.beginPath();
+            ctx.moveTo(-tier.w / 2, tier.y);
+            ctx.lineTo(0, tier.y - tier.h);
+            ctx.lineTo(tier.w / 2, tier.y);
+            ctx.closePath();
+            ctx.fillStyle = state.isNight ? '#166534' : '#15803d';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(-tier.w * 0.28, tier.y - tier.h * 0.45);
+            ctx.lineTo(0, tier.y - tier.h);
+            ctx.lineTo(tier.w * 0.28, tier.y - tier.h * 0.45);
+            ctx.closePath();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+          });
+        }
+      } else if (item.category === 'custom_glb') {
+        hitRadius = 40 * s;
+        drawTower(0, 0, 36 * s, 34 * s, 16 * s, '#e2e8f0', '#fbbf24', true);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `bold ${Math.max(11, 12 * s)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('GLB', 0, -14 * s);
+      } else {
+        hitRadius = 44 * s;
+        if (item.shape === 'twin') {
+          drawTower(-16 * s, 0, 18 * s, 44 * s, 20 * s, wallColor, roofColor, true);
+          drawTower(16 * s, 0, 18 * s, 44 * s, 20 * s, wallColor, roofColor, true);
+          drawTower(0, 0, 24 * s, 30 * s, 15 * s, shadeHex(wallColor, -6), shadeHex(roofColor, -12), true);
+        } else if (item.shape === 'dome') {
+          drawTower(0, 0, 34 * s, 32 * s, 0, wallColor, roofColor, true);
+          ctx.beginPath();
+          ctx.arc(0, -32 * s, 18 * s, Math.PI, 0);
+          ctx.closePath();
+          ctx.fillStyle = roofColor;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+          ctx.stroke();
+        } else if (item.shape === 'clock') {
+          drawTower(-12 * s, 0, 26 * s, 28 * s, 14 * s, wallColor, roofColor, true);
+          drawTower(14 * s, 0, 18 * s, 50 * s, 20 * s, wallColor, roofColor, true);
+          ctx.beginPath();
+          ctx.arc(14 * s, -34 * s, 6.5 * s, 0, Math.PI * 2);
+          ctx.fillStyle = state.isNight ? '#fef08a' : '#f8fafc';
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        } else {
+          drawTower(-4 * s, 0, 28 * s, 48 * s, 26 * s, wallColor, roofColor, true);
+          drawTower(17 * s, 0, 15 * s, 32 * s, 16 * s, wallColor, roofColor, true);
+        }
+      }
+
+      if (item.category === 'castle' || item.category === 'custom_glb') {
+        const label = item.name || '未命名城堡';
+        ctx.font = 'bold 12px "PingFang TC", sans-serif';
+        const textW = ctx.measureText(label).width + 16;
+        const ly = -76 * s;
+        ctx.fillStyle = state.isNight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(-textW / 2, ly - 11, textW, 22, 999);
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#fbbf24' : roofColor;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = state.isNight ? '#f8fafc' : '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, ly);
+      }
+
+      ctx.restore();
+      item._screenPos = { x: p.x, y: p.y - 20 * s, r: Math.max(20, hitRadius) };
+    }
+
+    function drawSnowflakes(t) {
+      snowflakes.forEach((f) => {
+        f.y += f.speedY;
+        f.x += Math.sin(t + f.drift) * 0.0007;
+        if (f.y > 1) {
+          f.y = -0.02;
+          f.x = Math.random();
+        }
+        ctx.fillStyle = state.isNight ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.9)';
+        ctx.beginPath();
+        ctx.arc(f.x * canvas.width, f.y * canvas.height, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function renderLoop(now) {
+      const t = (now || 0) * 0.001;
+      drawSkyAndAurora(t);
+      drawSnowGround();
+
+      const sorted = [...state.items].sort((a, b) => {
+        const pa = project3D(a.x, 0, a.z);
+        const pb = project3D(b.x, 0, b.z);
+        return pb.depth - pa.depth;
+      });
+      sorted.forEach((item) => drawItem(item));
+
+      drawSnowflakes(t);
+      requestAnimationFrame(renderLoop);
+    }
+
+    // 支援相對路徑（如 game1.html）與完整網址（如 https://...）
+    function resolveTargetUrl(rawUrl) {
+      const clean = (rawUrl || '').trim();
+      if (!clean) return '';
+      if (/^(https?:\/\/|file:\/\/|\/|\.{1,2}\/)/i.test(clean) || /\.html?([?#].*)?$/i.test(clean)) {
+        return clean;
+      }
+      return 'https://' + clean;
+    }
+
+    const tooltip = document.getElementById('hover-tooltip');
+    const tipTitle = document.getElementById('tip-title');
+    const tipSub = document.getElementById('tip-sub');
+
+    let isDragging = false;
+    let dragDistance = 0;
+    let lastMouse = { x: 0, y: 0 };
+
+    function hitTestItem(mx, my) {
+      const candidates = [...state.items].sort((a, b) => {
+        const pa = project3D(a.x, 0, a.z);
+        const pb = project3D(b.x, 0, b.z);
+        return pa.depth - pb.depth;
+      });
+      for (const item of candidates) {
+        if (!item._screenPos) continue;
+        const dist = Math.hypot(mx - item._screenPos.x, my - item._screenPos.y);
+        if (dist <= item._screenPos.r) return item;
+      }
+      return null;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragDistance = 0;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (isDragging) {
+        const dx = e.clientX - lastMouse.x;
+        const dy = e.clientY - lastMouse.y;
+        dragDistance += Math.hypot(dx, dy);
+        state.yaw += dx * 0.008;
+        state.pitch = Math.min(1.15, Math.max(0.25, state.pitch + dy * 0.006));
+        lastMouse = { x: e.clientX, y: e.clientY };
+      }
+
+      const hit = hitTestItem(e.clientX, e.clientY);
+      if (hit) {
+        state.hoveredId = hit.id;
+        canvas.style.cursor = 'pointer';
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${e.clientX}px`;
+        tooltip.style.top = `${e.clientY}px`;
+        tipTitle.textContent = hit.name;
+        tipSub.textContent = state.isEditMode
+          ? '點擊選取並編輯此物件'
+          : (hit.url ? `🎮 前往：${hit.url}` : '❄️ 雪地自然景觀');
+      } else {
+        state.hoveredId = null;
+        canvas.style.cursor = isDragging ? 'grabbing' : 'grab';
+        tooltip.style.display = 'none';
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      const wasClick = isDragging && dragDistance < 6;
+      isDragging = false;
+      if (!wasClick) return;
+
+      const hit = hitTestItem(e.clientX, e.clientY);
+      if (!hit) {
+        if (state.isEditMode) selectItem(null);
+        return;
+      }
+
+      if (state.isEditMode) {
+        selectItem(hit.id);
+      } else {
+        const target = resolveTargetUrl(hit.url);
+        if (target) {
+          window.location.href = target;
+        } else {
+          showToast(`❄️ ${hit.name}（尚未設定連結網址）`);
+        }
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.zoom = Math.min(1.75, Math.max(0.6, state.zoom - e.deltaY * 0.0008));
+    }, { passive: false });
+
+    const editorPanel = document.getElementById('editor-panel');
+    const modeBadge = document.getElementById('mode-badge');
+    const btnToggleEdit = document.getElementById('btn-toggle-edit');
+    const bottomHint = document.getElementById('bottom-hint');
+
+    const noSelectionMsg = document.getElementById('no-selection-msg');
+    const inspectorFields = document.getElementById('inspector-fields');
+    const selectedTypeTag = document.getElementById('selected-type-tag');
+
+    const propName = document.getElementById('prop-name');
+    const propUrl = document.getElementById('prop-url');
+    const propShape = document.getElementById('prop-shape');
+    const propColor = document.getElementById('prop-color');
+    const propX = document.getElementById('prop-x');
+    const propZ = document.getElementById('prop-z');
+    const propRot = document.getElementById('prop-rot');
+    const propScale = document.getElementById('prop-scale');
+
+    const groupUrl = document.getElementById('group-url');
+    const groupShape = document.getElementById('group-shape');
+    const groupColor = document.getElementById('group-color');
+
+    btnToggleEdit.addEventListener('click', () => {
+      state.isEditMode = !state.isEditMode;
+      if (state.isEditMode) {
+        editorPanel.classList.add('open');
+        modeBadge.textContent = '編輯模式';
+        modeBadge.classList.add('editing');
+        btnToggleEdit.textContent = '✅ 完成並預覽首頁';
+        btnToggleEdit.classList.remove('primary');
+        btnToggleEdit.classList.add('warm');
+        bottomHint.textContent = '🛠️ 編輯模式：點擊物件進行設定，或從右側面板新增／匯入模型';
+      } else {
+        editorPanel.classList.remove('open');
+        modeBadge.textContent = '首頁瀏覽模式';
+        modeBadge.classList.remove('editing');
+        btnToggleEdit.textContent = '🛠️ 進入編輯模式';
+        btnToggleEdit.classList.remove('warm');
+        btnToggleEdit.classList.add('primary');
+        bottomHint.textContent = '🖱️ 左右拖曳旋轉視角 ｜ 滾輪縮放 ｜ 點擊城堡進入小遊戲';
+        selectItem(null);
+      }
+    });
+
+    const btnDayNight = document.getElementById('btn-day-night');
+    function syncDayNightBtn() {
+      btnDayNight.textContent = state.isNight ? '☀️ 切換白天' : '🌙 切換夜晚';
+    }
+    btnDayNight.addEventListener('click', () => {
+      state.isNight = !state.isNight;
+      syncDayNightBtn();
+      saveToLocal();
+    });
+
+    function selectItem(id) {
+      state.selectedId = id;
+      const item = state.items.find((i) => i.id === id);
+      if (!item) {
+        noSelectionMsg.style.display = 'block';
+        inspectorFields.style.display = 'none';
+        selectedTypeTag.textContent = '未選取';
+        return;
+      }
+
+      noSelectionMsg.style.display = 'none';
+      inspectorFields.style.display = 'flex';
+      selectedTypeTag.textContent = item.category === 'castle' ? '🏰 城堡' : (item.category === 'custom_glb' ? '📦 模型' : '🌲 景觀');
+
+      groupUrl.style.display = item.category === 'nature' ? 'none' : 'flex';
+      groupShape.style.display = item.category === 'castle' ? 'flex' : 'none';
+      groupColor.style.display = item.category === 'castle' ? 'flex' : 'none';
+
+      propName.value = item.name || '';
+      propUrl.value = item.url || '';
+      if (item.category === 'castle') {
+        propShape.value = item.shape || 'spire';
+        propColor.value = item.color || '#e11d48';
+      }
+      propX.value = item.x;
+      propZ.value = item.z;
+      propRot.value = item.rot || 0;
+      propScale.value = item.scale || 1;
+
+      document.getElementById('val-x').textContent = item.x;
+      document.getElementById('val-z').textContent = item.z;
+      document.getElementById('val-rot').textContent = `${item.rot || 0}°`;
+      document.getElementById('val-scale').textContent = `${Number(item.scale || 1).toFixed(1)}x`;
+    }
+
+    function mutSelected(fn) {
+      const item = state.items.find((i) => i.id === state.selectedId);
+      if (!item) return;
+      fn(item);
+      saveToLocal();
+    }
+
+    propName.addEventListener('input', (e) => mutSelected((it) => (it.name = e.target.value)));
+    propUrl.addEventListener('input', (e) => mutSelected((it) => (it.url = e.target.value)));
+    propShape.addEventListener('change', (e) => mutSelected((it) => (it.shape = e.target.value)));
+    propColor.addEventListener('input', (e) => mutSelected((it) => (it.color = e.target.value)));
+    propX.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('val-x').textContent = v;
+      mutSelected((it) => (it.x = v));
+    });
+    propZ.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('val-z').textContent = v;
+      mutSelected((it) => (it.z = v));
+    });
+    propRot.addEventListener('input', (e) => {
+      const v = parseInt(e.target.value, 10);
+      document.getElementById('val-rot').textContent = `${v}°`;
+      mutSelected((it) => (it.rot = v));
+    });
+    propScale.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('val-scale').textContent = `${v.toFixed(1)}x`;
+      mutSelected((it) => (it.scale = v));
+    });
+
+    function addObj(category, shape, name, color = '#0284c7') {
+      const id = 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+      const item = {
+        id,
+        category,
+        shape,
+        name,
+        url: category === 'castle' ? 'game1.html' : '',
+        color,
+        x: Math.round((Math.random() - 0.5) * 16),
+        z: Math.round((Math.random() - 0.5) * 16),
+        rot: 0,
+        scale: 1.0
+      };
+      state.items.push(item);
+      selectItem(id);
+      saveToLocal();
+      showToast(`✨ 已新增「${name}」`);
+    }
+
+    document.getElementById('add-castle-spire').addEventListener('click', () => addObj('castle', 'spire', '新建尖塔城堡', '#e11d48'));
+    document.getElementById('add-castle-twin').addEventListener('click', () => addObj('castle', 'twin', '新建雙塔要塞', '#2563eb'));
+    document.getElementById('add-castle-dome').addEventListener('click', () => addObj('castle', 'dome', '新建圓頂天文台', '#7c3aed'));
+    document.getElementById('add-castle-clock').addEventListener('click', () => addObj('castle', 'clock', '新建鐘樓工坊', '#d97706'));
+    document.getElementById('add-nature-pine').addEventListener('click', () => addObj('nature', 'pine', '雪松樹'));
+    document.getElementById('add-nature-crystal').addEventListener('click', () => addObj('nature', 'crystal', '冰晶雪岩'));
+
+    const inputGlbFile = document.getElementById('input-glb-file');
+    document.getElementById('btn-import-glb').addEventListener('click', () => inputGlbFile.click());
+    inputGlbFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const cleanName = file.name.replace(/\.(glb|gltf)$/i, '');
+        const id = 'glb-' + Date.now();
+        const item = {
+          id,
+          category: 'custom_glb',
+          shape: 'custom',
+          name: cleanName,
+          url: 'game1.html',
+          glbDataUrl: ev.target.result,
+          x: 0,
+          z: 0,
+          rot: 0,
+          scale: 1.0
+        };
+        state.items.push(item);
+        selectItem(id);
+        saveToLocal();
+        showToast(`📦 已匯入模型「${cleanName}」`);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-delete-obj').addEventListener('click', () => {
+      if (!state.selectedId) return;
+      const idx = state.items.findIndex((i) => i.id === state.selectedId);
+      if (idx === -1) return;
+      const [removed] = state.items.splice(idx, 1);
+      selectItem(null);
+      saveToLocal();
+      showToast(`🗑️ 已刪除「${removed.name}」`);
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob(
+        [JSON.stringify({ version: '3.0', isNight: state.isNight, items: state.items }, null, 2)],
+        { type: 'application/json' }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `snow-castle-scene-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ 已匯出 JSON 場景檔');
+    });
+
+    const inputJsonFile = document.getElementById('input-json-file');
+    document.getElementById('btn-import-json').addEventListener('click', () => inputJsonFile.click());
+    inputJsonFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.items)) throw new Error('格式錯誤');
+          state.isNight = !!parsed.isNight;
+          state.items = parsed.items;
+          syncDayNightBtn();
+          selectItem(null);
+          saveToLocal();
+          showToast('⬆️ JSON 場景匯入成功！');
+        } catch (err) {
+          showToast('❌ 匯入失敗：JSON 格式不正確');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-default').addEventListener('click', () => {
+      state.isNight = DEFAULT_SCENE_DATA.isNight;
+      state.items = JSON.parse(JSON.stringify(DEFAULT_SCENE_DATA.items));
+      syncDayNightBtn();
+      selectItem(null);
+      saveToLocal();
+      showToast('🔄 已恢復預設四座城堡遊戲連結');
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    loadFromLocal();
+    syncDayNightBtn();
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
